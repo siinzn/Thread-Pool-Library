@@ -45,6 +45,32 @@ try {
 
 **Shutdown.** The destructor sets a stop flag under the queue's mutex, calls `notify_all()` (not `notify_one()` - every sleeping worker needs to wake up and notice shutdown, not just one), and joins every worker thread. Workers finish draining any remaining queued tasks before exiting, so pending work completes before the pool is destroyed.
 
+## Benchmarks
+
+Compared against a plain sequential loop and a naive thread-per-task approach (one `std::thread` per task, all joined at the end). All three run the identical task function, and the totals are checked to match the sequential result. Release build (x64), run without a debugger, median of 5 runs. Machine: i7-11800H, 16 hardware threads.
+
+**Heavy tasks: 1,000 tasks, ~0.6 ms of math each**
+
+| Approach | Median time | Speedup vs sequential |
+|---|---|---|
+| Sequential | 575 ms | 1.0x |
+| Thread per task | 60 ms | 9.6x |
+| Thread pool (16 threads) | 53 ms | 10.8x |
+
+**Tiny tasks: 100,000 tasks, ~7 µs each**
+
+| Approach | Median time | Speedup vs sequential |
+|---|---|---|
+| Sequential | 712 ms | 1.0x |
+| Thread per task | 3405 ms | 0.2x (4.8x slower) |
+| Thread pool (16 threads) | 109 ms | 6.5x |
+
+**Takeaways**
+- With heavy tasks, thread creation is small next to the work, so the pool only edges out thread-per-task (about 13% faster).
+- With tiny tasks, creating a thread costs more than the task itself, so thread-per-task is slower than not using threads at all. The pool is about 31x faster than thread-per-task here.
+- The pool's speedup drops from 10.8x to 6.5x on tiny tasks, likely because all workers share one mutex-guarded queue. Per-thread queues with work stealing would be the next optimization.
+- With 1 thread the pool performs close to sequential, and time falls as threads are added until it levels off around the hardware thread count.
+
 ## Testing
 
 Validated manually against:
