@@ -1,5 +1,5 @@
 ﻿
-#include "./include/thread-pool/thread-pool.h"
+#include "./include/benchmark.h"
 
 void print(int a, std::string yes) {
 	std::cout << yes << a <<"\n";
@@ -68,5 +68,9 @@ int main()
 
 	}
 	std::cout << "Ending thread pool\n";
+
+	// BENCHMARKS
+	std::cout << "Benchmarks\n";
+	run_benchmarks();
 	return 0;
 }
